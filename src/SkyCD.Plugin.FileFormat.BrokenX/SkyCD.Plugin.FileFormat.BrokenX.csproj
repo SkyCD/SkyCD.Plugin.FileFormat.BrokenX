@@ -11,15 +11,15 @@
         <AssemblyTitle>Broken X Disk Manager</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
-        <Version>0.1.0</Version>
+        <Version>0.1.2</Version>
         <PackageId>SkyCD.Plugin.FileFormat.BrokenX</PackageId>
         <Description>Open and save Broken X Disk Manager databases (.bxd).</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
-        <PackageLicenseFile>LICENSE</PackageLicenseFile>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.BrokenX</PackageProjectUrl>
         <RepositoryUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.BrokenX</RepositoryUrl>
     </PropertyGroup>
     <ItemGroup>
-        <None Include="../../README.md;../../LICENSE" Pack="true" PackagePath="/" />
+        <None Include="../../README.md;../../LICENSE;../../NOTICE-SkyCD-BSD-2-Clause.txt" Pack="true" PackagePath="/" />
     </ItemGroup>
 </Project>
