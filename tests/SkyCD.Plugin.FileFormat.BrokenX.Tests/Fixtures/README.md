@@ -1,10 +1,22 @@
 # Broken X Database fixtures
 
-No genuine `.bxd` files may be redistributed, so the test suite builds every
-fixture at runtime from synthetic trees (`BxdFixture`) serialized by the plugin
-writer itself. Malformed inputs are produced by byte-level mutation of valid
-archives, which keeps the fixtures license-safe while exercising the exact
-bounds the reader enforces.
+## Genuine Broken X Disk Manager database
+
+`skycd.bxd` was produced through Scan and Save in Broken X Disk Manager demo
+version 4.21.2387 on Windows 11 x64. The fixture author generated the scanned
+files specifically for SkyCD and permitted redistribution in
+[SkyCD issue #2801](https://github.com/SkyCD/SkyCD/issues/2801). The scanned tree
+contains only synthetic placeholder data.
+
+The fixture contains a 56-byte category property with default taxonomy and
+5,031 item records. These represent one volume, 159 directories, 4,861 scanned
+files, and ten members inside a scanned ZIP. The regression tests check the
+name, size, and mtime of every scanned file against a digest derived from the
+native record bytes, verify checksum optionality, and exercise both lossless
+writing and reconstruction of a smaller database.
+
+The other fixtures use synthetic trees created at runtime by `BxdFixture`.
+Malformed inputs are produced by mutating valid archives at the byte level.
 
 ## Canonical empty database
 
