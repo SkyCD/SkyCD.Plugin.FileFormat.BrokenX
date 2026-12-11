@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using SkyCD.SDK.Capabilities.Catalog;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.Plugin.FileFormat.BrokenX.Exceptions;
 using SkyCD.Plugin.FileFormat.BrokenX.Export;
 using SkyCD.Plugin.FileFormat.BrokenX.Import;
 using SkyCD.Plugin.FileFormat.BrokenX.Models;
@@ -21,7 +24,7 @@ namespace SkyCD.Plugin.FileFormat.BrokenX;
 /// descriptors and their order) round-trip verbatim. Merge-import and selected-subtree export are
 /// exposed through <see cref="BxdMergeService"/> and <see cref="BxdSubtreeSelector"/>.
 /// </remarks>
-public sealed class BxdPlugin : IFileFormatPluginCapability, IContentAwareFileFormatCapability, IDataLossAwareFileFormatCapability
+public sealed class BxdPlugin : IFileReader, IFileWriter, IContentAwareFileFormatCapability
 {
     public FileFormatDescriptor SupportedFormat =>
         new(
@@ -32,12 +35,24 @@ public sealed class BxdPlugin : IFileFormatPluginCapability, IContentAwareFileFo
             CanRead: true,
             CanWrite: true);
 
-    public bool PreservesCatalogScope => false;
+    public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken = default)
+    {
+        var entries = new List<FileFormatDataLossEntry>();
+        await foreach (var record in records.WithCancellation(cancellationToken))
+        {
+            var properties = record.Properties.ToDictionary(static pair => pair.Key,
+                static pair => Convert.ToString(pair.Value, CultureInfo.InvariantCulture), StringComparer.Ordinal);
+            entries.Add(new FileFormatDataLossEntry(record.Id, record.ParentId, record.Name, record.Kind.ToString(),
+                record.Size, record.Status, properties)
+            { ContentsState = record.ContentsState.ToString() });
+        }
 
-    public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        new(FileFormatDataLossAssessmentBuilder.AssessEntries(request,
+        return FileFormatDataLossAssessmentBuilder.AssessEntries(
+            new FileFormatDataLossRequest(SupportedFormat.FormatId, fileName, entries, [], CultureInfo.CurrentUICulture.Name),
             FileFormatEntryFieldSupport.Id | FileFormatEntryFieldSupport.ParentId |
-            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Properties));
+            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Properties);
+    }
 
     /// <summary>
     /// Claims a stream only when it starts with the exact 21-byte signature and version byte.
@@ -82,88 +97,66 @@ public sealed class BxdPlugin : IFileFormatPluginCapability, IContentAwareFileFo
         }
     }
 
-    public async Task<FileFormatReadResult> ReadAsync(
-        FileFormatReadRequest request,
-        CancellationToken cancellationToken = default)
+    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            request.Progress?.Report(10);
-            var database = await Task.Run(() => BxdReader.Read(request.Source, cancellationToken), cancellationToken);
-            request.Progress?.Report(60);
-
-            var fileStem = Path.GetFileNameWithoutExtension(
-                request.FileName ?? request.SourcePath ?? "Broken X Database");
-            var document = BxdReportBuilder.Build(database, fileStem, CountItems(database));
-            request.Progress?.Report(100);
-
-            return new FileFormatReadResult
-            {
-                Success = true,
-                Payload = document
-            };
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            return new FileFormatReadResult
-            {
-                Success = false,
-                Error = exception.Message
-            };
-        }
+        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
+        return new FileReadResult(ReadRecordsAsync(sourcePath, metadata, cancellationToken), metadata.AsReadOnly());
     }
 
-    public async Task<FileFormatWriteResult> WriteAsync(
-        FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default)
+    private static async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(
+        string path,
+        Dictionary<string, object?> metadata,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        try
+        cancellationToken.ThrowIfCancellationRequested();
+        await using var source = File.OpenRead(path);
+        var database = await Task.Run(() => BxdReader.Read(source, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+        var document = BxdReportBuilder.Build(database, Path.GetFileNameWithoutExtension(path), CountItems(database));
+        foreach (var row in document.Rows)
         {
-            var rows = ResolveRows(request.Payload);
-            request.Progress?.Report(20);
-            var database = await Task.Run(() => BxdReportBuilder.ToDatabase(rows), cancellationToken);
-            request.Progress?.Report(60);
-            await Task.Run(() => BxdWriter.Write(request.Target, database, cancellationToken), cancellationToken);
-            request.Progress?.Report(100);
-
-            return new FileFormatWriteResult { Success = true };
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            return new FileFormatWriteResult
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return new CatalogRecord((string)row["nodeId"]!, (string)row["name"]!, row["kind"] switch
             {
-                Success = false,
-                Error = exception.Message
+                "media" => CatalogRecordKind.Media,
+                "folder" => CatalogRecordKind.Folder,
+                _ => CatalogRecordKind.File
+            })
+            {
+                ParentId = (string?)row["parentId"],
+                Size = long.Parse((string)row["sizeBytes"]!, CultureInfo.InvariantCulture),
+                Properties = (Dictionary<string, object?>)row["properties"]!
             };
         }
+
+        metadata["importSummary"] = document.Summary;
     }
 
-    private static IReadOnlyList<Dictionary<string, object?>> ResolveRows(object? payload)
+    public async Task<long> WriteAsync(
+        string destinationPath,
+        IAsyncEnumerable<CatalogRecord> records,
+        IReadOnlyDictionary<string, object?>? metadata = null,
+        CancellationToken cancellationToken = default)
     {
-        if (payload is BxdReportDocument document)
+        var rows = new List<Dictionary<string, object?>>();
+        await foreach (var record in records.WithCancellation(cancellationToken))
         {
-            return document.Rows;
+            rows.Add(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["nodeId"] = record.Id,
+                ["parentId"] = record.ParentId,
+                ["kind"] = record.Kind.ToString(),
+                ["name"] = record.Name,
+                ["properties"] = new Dictionary<string, object?>(record.Properties, StringComparer.OrdinalIgnoreCase)
+            });
         }
 
-        if (payload is IReadOnlyList<Dictionary<string, object?>> rows)
-        {
-            return rows;
-        }
-
-        if (payload is List<Dictionary<string, object?>> mutable)
-        {
-            return mutable;
-        }
-
-        throw new BxdUnsupportedWritePayloadException();
+        cancellationToken.ThrowIfCancellationRequested();
+        var database = BxdReportBuilder.ToDatabase(rows);
+        await using var target = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        await Task.Run(() => BxdWriter.Write(target, database, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+        return target.Length;
     }
 
     private static int CountItems(BxdDatabase database)

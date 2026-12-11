@@ -1,6 +1,12 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.TestSupport;
 using System.Text;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.BrokenX.Export;
@@ -142,15 +148,44 @@ public static class BxdFixture
 
     public static MemoryStream StreamOf(byte[] bytes) => new(bytes, writable: false);
 
-    public static FileFormatReadRequest ReadRequest(Stream source, string fileName = "catalog.bxd")
+    public static async Task<BxdReportDocument> ReadReportAsync(
+        Stream source, string fileName = "catalog.bxd", CancellationToken cancellationToken = default)
     {
-        return new FileFormatReadRequest
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath(fileName);
+        await using (var file = File.Create(path))
         {
-            Source = source,
-            FormatId = "brokenx-bxd",
-            FileName = fileName,
-            SourcePath = fileName
-        };
+            await source.CopyToAsync(file);
+        }
+
+        IFileReader plugin = new BxdPlugin();
+        var result = plugin.ReadAsync(path, cancellationToken);
+        var records = await result.Records.ToArrayAsync();
+        return new BxdReportDocument(records.Select(record => new Dictionary<string, object?>
+        {
+            ["nodeId"] = record.Id,
+            ["parentId"] = record.ParentId,
+            ["kind"] = record.Kind.ToString().ToLowerInvariant(),
+            ["name"] = record.Name,
+            ["sizeBytes"] = record.Size.ToString(CultureInfo.InvariantCulture),
+            ["properties"] = new Dictionary<string, object?>(record.Properties, StringComparer.OrdinalIgnoreCase)
+        }).ToArray(), (BxdImportSummary)result.Metadata["importSummary"]!);
+    }
+
+    public static async Task WriteReportAsync(Stream target, IReadOnlyList<Dictionary<string, object?>> rows)
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog.bxd");
+        var records = rows.Select(row => new CatalogRecord((string)row["nodeId"]!, (string)row["name"]!,
+            Enum.Parse<CatalogRecordKind>((string)row["kind"]!, ignoreCase: true))
+        {
+            ParentId = (string?)row["parentId"],
+            Properties = (Dictionary<string, object?>)row["properties"]!
+        });
+        IFileWriter plugin = new BxdPlugin();
+        await plugin.WriteAsync(path, records.ToAsyncEnumerable());
+        await using var file = File.OpenRead(path);
+        await file.CopyToAsync(target);
     }
 
     public static byte[] Mutate(byte[] source, Action<byte[]> mutate)

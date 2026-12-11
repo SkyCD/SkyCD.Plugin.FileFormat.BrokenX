@@ -67,16 +67,4 @@ public sealed class BxdDetectionTests
         Assert.True(plugin.SupportedFormat.CanRead);
         Assert.True(plugin.SupportedFormat.CanWrite);
     }
-
-    [Fact]
-    public async Task WriteAsync_WithUnsupportedPayload_ReturnsError()
-    {
-        var result = await plugin.WriteAsync(new SkyCD.SDK.Capabilities.FileFormats.FileFormatWriteRequest
-        {
-            FormatId = "brokenx-bxd",
-            Target = new MemoryStream(),
-            Payload = new object()
-        });
-        Assert.False(result.Success);
-    }
 }
