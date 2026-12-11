@@ -58,6 +58,7 @@ public static class BxdReader
             throw new BxdItemCountLimitException(itemCount);
         }
 
+        var usesNativeRecordFlags = database.UsesNativeRecordFlags;
         var stack = new List<BxdItem>();
         for (var index = 0; index < itemCount; index++)
         {
@@ -71,7 +72,7 @@ public static class BxdReader
                 throw new BxdDepthLimitException(BxdFormat.MaxDepth);
             }
 
-            var item = ReadItem(data, ref position, index);
+            var item = ReadItem(data, ref position, index, usesNativeRecordFlags);
             if (stack.Count == 0)
             {
                 database.Roots.Add(item);
@@ -110,7 +111,7 @@ public static class BxdReader
         return database;
     }
 
-    private static BxdItem ReadItem(byte[] data, ref int position, int index)
+    private static BxdItem ReadItem(byte[] data, ref int position, int index, bool usesNativeRecordFlags)
     {
         EnsureRemaining(data, position, 2, $"item {index} flags");
         var flags = ReadUInt16(data, ref position);
@@ -131,7 +132,7 @@ public static class BxdReader
         };
         position = ReadPropertyBlock(data, position, item.Metadata, $"item {index} metadata");
 
-        if ((flags & BxdFormat.ProtectedRecordFlag) != 0)
+        if (!usesNativeRecordFlags && (flags & BxdFormat.ProtectedRecordFlag) != 0)
         {
             throw new BxdEncryptedRecordException(name);
         }

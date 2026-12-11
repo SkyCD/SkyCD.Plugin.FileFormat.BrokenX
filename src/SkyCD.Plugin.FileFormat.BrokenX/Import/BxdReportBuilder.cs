@@ -20,6 +20,7 @@ namespace SkyCD.Plugin.FileFormat.BrokenX.Import;
 /// </remarks>
 public static class BxdReportBuilder
 {
+    private const string Md5Key = "skycd.bxd_md5";
     private const string BaseFlagsKey = "BxdBaseFlags";
     private const string Field14Key = "BxdField14";
     private const string Field18Key = "BxdField18";
@@ -58,9 +59,10 @@ public static class BxdReportBuilder
 
         var imported = 0;
         var counter = new Dictionary<string, int>(StringComparer.Ordinal);
+        var usesNativeRecordFlags = database.UsesNativeRecordFlags;
         foreach (var root in database.Roots)
         {
-            AppendItem(rows, root, mediaId, mediaName, mediaName, unknownDescriptors, counter, ref imported);
+            AppendItem(rows, root, mediaId, mediaName, unknownDescriptors, counter, usesNativeRecordFlags, ref imported);
         }
 
         var summary = new BxdImportSummary(
@@ -79,13 +81,14 @@ public static class BxdReportBuilder
         List<Dictionary<string, object?>> rows,
         BxdItem item,
         string parentId,
-        string mediaName,
         string currentPath,
         SortedSet<string> unknownDescriptors,
         Dictionary<string, int> counter,
+        bool usesNativeRecordFlags,
         ref int imported)
     {
-        var kind = item.Children.Count > 0 ? "folder" : "file";
+        var isNativeDirectory = usesNativeRecordFlags && (item.Flags & BxdFormat.NativeDirectoryFlag) != 0;
+        var kind = item.Children.Count > 0 || isNativeDirectory ? "folder" : "file";
         var nodePath = $"{currentPath}/{item.Name}";
         var nodeId = $"{kind}:{nodePath}";
         if (!counter.TryAdd(nodeId, 0))
@@ -102,6 +105,17 @@ public static class BxdReportBuilder
             [NameBytesKey] = Convert.ToBase64String(item.NameBytes ?? Encoding.UTF8.GetBytes(item.Name))
         };
         WriteProperties(properties, item.Metadata, PropPrefix, PropOrderKey, unknownDescriptors);
+        if (usesNativeRecordFlags)
+        {
+            properties["last_write_time"] =
+                DateTimeOffset.FromUnixTimeSeconds(item.Field18).ToString("O", CultureInfo.InvariantCulture);
+            var checksum = item.Metadata.Find(property => property.Descriptor == BxdFormat.NativeChecksumPropertyDescriptor)?.Text;
+            if (checksum is { Length: 32 } && checksum.All(char.IsAsciiHexDigit) &&
+                !checksum.EndsWith("000000000100000000000000", StringComparison.Ordinal))
+            {
+                properties[Md5Key] = checksum;
+            }
+        }
 
         rows.Add(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
@@ -109,14 +123,16 @@ public static class BxdReportBuilder
             ["parentId"] = parentId,
             ["kind"] = kind,
             ["name"] = item.Name,
-            ["sizeBytes"] = "0",
+            ["sizeBytes"] = usesNativeRecordFlags && !isNativeDirectory
+                ? item.Field14.ToString(CultureInfo.InvariantCulture)
+                : "0",
             ["properties"] = properties
         });
         imported++;
 
         foreach (var child in item.Children)
         {
-            AppendItem(rows, child, nodeId, mediaName, nodePath, unknownDescriptors, counter, ref imported);
+            AppendItem(rows, child, nodeId, nodePath, unknownDescriptors, counter, usesNativeRecordFlags, ref imported);
         }
     }
 

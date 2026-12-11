@@ -54,9 +54,11 @@ v`0x40` database uses values `1`, `1` and `0x04150953`, followed by item count `
 0020  00 4F 53 09 15 04 00 00 00 00
 ```
 
-The semantic meaning of individual property IDs has not been established from genuine
-files, so no property value is mapped into the domain model; everything round-trips
-opaquely and unknown descriptors are listed in the import summary.
+In the genuine 4.21.2387 fixture, root property `0xC6` is a blob containing the
+`Broken X Categories\r\n\x1A\x00` section. Its length is 56 bytes, including
+the section magic. The blob starts at offset 48 and the item count follows it
+at offset 104. The category data is preserved verbatim. Existing archives
+without this property still use the same header and property framing.
 
 ## Item record
 
@@ -71,7 +73,7 @@ PropertyBlock metadata
 ```
 
 `field14`, `field18` and unknown base flag bits are preserved on round trip even though
-SkyCD has no mapped field for them. The name plus the fixed fields and the complete
+they have no defined meaning in older synthetic fixtures. The name plus the fixed fields and the complete
 metadata block belong to the item; there are no global tables or offsets.
 
 The high flag bits encode the tree in preorder:
@@ -81,10 +83,21 @@ The high flag bits encode the tree in preorder:
 - `0x6000` is structural only. These bits are removed before the base flags are preserved
   and restored from the exported tree when writing.
 
-Base flag bit `0x0001` is the reserved protected-record (encryption) marker: records
-carrying it are reported with a dedicated error and never imported or rewritten. Genuine-file
-verification of this marker is still open; detection fails loudly rather than silently
-importing protected data.
+When the root `0xC6` blob begins with the category signature, the fixture
+establishes these item semantics:
+
+- Base flag bit `0x0001` identifies directories, including empty directories.
+- For files, `field14` is byte size and `field18` is Unix modification time.
+- The text property `0x8C` can contain an MD5 digest. The fixture uses 32
+  hexadecimal characters and has 98 placeholder values ending with
+  `000000000100000000000000`. The plugin leaves the MD5 unset in those cases
+  while preserving the original field for writing.
+- Files with child records, such as a scanned ZIP, are projected as folders
+  to retain the hierarchy in SkyCD. Their original flags and size are preserved.
+
+Category-less archives retain the original plugin convention of rejecting base
+flag bit `0x0001` as protected. A genuine protected record format has not been
+verified.
 
 ## Reader algorithm
 

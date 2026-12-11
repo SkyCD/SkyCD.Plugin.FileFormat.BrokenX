@@ -28,12 +28,15 @@ public static class BxdFormat
     public const ushort NoChildrenFlag = 0x4000;
     public const ushort StructuralMask = 0x6000;
 
+    internal const byte CategoriesPropertyDescriptor = 0xC6;
+    internal const ushort NativeDirectoryFlag = 0x0001;
+    internal const byte NativeChecksumPropertyDescriptor = 0x8C;
+
     /// <summary>
-    /// Reserved base flag bit marking a password-protected (encrypted) record.
+    /// Base flag interpreted as a protected record by the original SkyCD codec.
     /// </summary>
     /// <remarks>
-    /// The marker bit is a codec convention: genuine-file verification is still open (see
-    /// <c>BINARY-LAYOUT.md</c>). Detection fails loudly rather than silently importing protected data.
+    /// Genuine category-bearing archives use this bit for directories.
     /// </remarks>
     public const ushort ProtectedRecordFlag = 0x0001;
 
