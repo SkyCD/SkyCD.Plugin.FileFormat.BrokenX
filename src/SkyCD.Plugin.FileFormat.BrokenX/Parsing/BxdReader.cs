@@ -37,7 +37,7 @@ public static class BxdReader
         {
             if (data[position + i] != BxdFormat.Signature[i])
             {
-                throw new BxdCorruptException("missing file signature; not a Broken X database.");
+                throw new BxdMissingSignatureException();
             }
         }
 
@@ -55,7 +55,7 @@ public static class BxdReader
         var itemCount = ReadUInt32(data, ref position);
         if (itemCount > BxdFormat.MaxItemCount)
         {
-            throw new BxdCorruptException($"item count {itemCount} exceeds the safety limit.");
+            throw new BxdItemCountLimitException(itemCount);
         }
 
         var stack = new List<BxdItem>();
@@ -68,7 +68,7 @@ public static class BxdReader
 
             if (stack.Count > BxdFormat.MaxDepth)
             {
-                throw new BxdCorruptException($"nesting depth exceeds {BxdFormat.MaxDepth} levels.");
+                throw new BxdDepthLimitException(BxdFormat.MaxDepth);
             }
 
             var item = ReadItem(data, ref position, index);
@@ -99,12 +99,12 @@ public static class BxdReader
 
         if (stack.Count > 0)
         {
-            throw new BxdCorruptException("unclosed folders at the end of the record stream.");
+            throw new BxdUnclosedFoldersException();
         }
 
         if (position != data.Length)
         {
-            throw new BxdCorruptException("trailing data after the last item record.");
+            throw new BxdTrailingRecordDataException();
         }
 
         return database;
@@ -152,7 +152,7 @@ public static class BxdReader
             switch (kind)
             {
                 case 0:
-                    throw new BxdCorruptException($"{what} has invalid descriptor 0x{descriptor:X2}.");
+                    throw new BxdInvalidPropertyDescriptorException(what, descriptor);
                 case 1:
                     EnsureRemaining(data, position, 4, $"{what} uint32 payload");
                     target.Add(new BxdProperty(descriptor, ReadUInt32(data, ref position)));
@@ -166,7 +166,7 @@ public static class BxdReader
                     var blobLength = (int)ReadUInt32(data, ref position);
                     if (blobLength < 0 || blobLength > BxdFormat.MaxBlobBytes)
                     {
-                        throw new BxdCorruptException($"{what} blob length exceeds the safety limit.");
+                        throw new BxdBlobLengthLimitException(what);
                     }
 
                     EnsureRemaining(data, position, blobLength, $"{what} blob payload");
@@ -204,7 +204,7 @@ public static class BxdReader
                 var huge = ReadUInt32(data, ref position);
                 if (huge > int.MaxValue)
                 {
-                    throw new BxdCorruptException($"{what} length exceeds the safety limit.");
+                    throw new BxdFieldLengthLimitException(what);
                 }
 
                 length = (int)huge;
@@ -213,7 +213,7 @@ public static class BxdReader
 
         if (length < 0 || length > BxdFormat.MaxStringBytes)
         {
-            throw new BxdCorruptException($"{what} length exceeds the safety limit.");
+            throw new BxdFieldLengthLimitException(what);
         }
 
         EnsureRemaining(data, position, length, $"{what} bytes");
@@ -228,7 +228,7 @@ public static class BxdReader
         }
         catch (DecoderFallbackException)
         {
-            throw new BxdCorruptException($"{what} is not valid UTF-8.");
+            throw new BxdInvalidUtf8Exception(what);
         }
 
         return (text, raw);
@@ -238,7 +238,7 @@ public static class BxdReader
     {
         if (need < 0 || position < 0 || position > data.Length || need > data.Length - position)
         {
-            throw new BxdCorruptException($"truncated {what}.");
+            throw new BxdTruncatedFieldException(what);
         }
     }
 
@@ -262,7 +262,7 @@ public static class BxdReader
         {
             if (source.Length - source.Position > MaxDatabaseBytes)
             {
-                throw new BxdCorruptException("database size exceeds the safety limit.");
+                throw new BxdDatabaseSizeLimitException();
             }
         }
 
@@ -276,7 +276,7 @@ public static class BxdReader
             total += read;
             if (total > MaxDatabaseBytes)
             {
-                throw new BxdCorruptException("database size exceeds the safety limit.");
+                throw new BxdDatabaseSizeLimitException();
             }
 
             buffer.Write(chunk, 0, read);
