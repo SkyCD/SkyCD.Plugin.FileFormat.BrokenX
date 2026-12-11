@@ -22,7 +22,7 @@ public static class BxdSubtreeSelector
 
         if (selectedNodeIds.Count == 0)
         {
-            throw new BxdSelectionException("no records were selected.");
+            throw new BxdMissingSelectionException();
         }
 
         var byId = new Dictionary<string, Dictionary<string, object?>>(StringComparer.Ordinal);
@@ -51,7 +51,7 @@ public static class BxdSubtreeSelector
         var unknown = selectedNodeIds.Where(id => !byId.ContainsKey(id)).ToList();
         if (unknown.Count > 0)
         {
-            throw new BxdSelectionException($"unknown record IDs: {string.Join(", ", unknown)}.");
+            throw new BxdUnknownSelectedIdsException(string.Join(", ", unknown));
         }
 
         var selected = new HashSet<string>(StringComparer.Ordinal);

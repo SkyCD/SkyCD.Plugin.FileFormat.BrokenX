@@ -71,7 +71,7 @@ public sealed class BxdMergeSubtreeTests
     public void SubtreeSelector_UnknownId_ThrowsActionableError()
     {
         var rows = ReadRows(BxdFixture.Serialize(BxdFixture.OneItemDatabase()));
-        Assert.Throws<SkyCD.Plugin.FileFormat.BrokenX.Exceptions.BxdSelectionException>(() =>
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.BrokenX.Exceptions.BxdSelectionException>(() =>
             BxdSubtreeSelector.Select(rows, ["file:Media/missing.txt"]));
     }
 
@@ -79,7 +79,7 @@ public sealed class BxdMergeSubtreeTests
     public void SubtreeSelector_EmptySelection_ThrowsActionableError()
     {
         var rows = ReadRows(BxdFixture.Serialize(BxdFixture.OneItemDatabase()));
-        Assert.Throws<SkyCD.Plugin.FileFormat.BrokenX.Exceptions.BxdSelectionException>(() =>
+        Assert.ThrowsAny<SkyCD.Plugin.FileFormat.BrokenX.Exceptions.BxdSelectionException>(() =>
             BxdSubtreeSelector.Select(rows, []));
     }
 

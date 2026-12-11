@@ -138,7 +138,7 @@ public static class BxdReportBuilder
                 BxdPropertyKind.Uint32 => $"u:{property.UintValue.ToString(CultureInfo.InvariantCulture)}",
                 BxdPropertyKind.Text => $"s:{Convert.ToBase64String(property.RawBytes ?? [])}",
                 BxdPropertyKind.Blob => $"b:{Convert.ToBase64String(property.RawBytes ?? [])}",
-                _ => throw new BxdCorruptException($"unknown property kind for descriptor 0x{property.Descriptor:X2}.")
+                _ => throw new BxdUnknownPropertyKindException(property.Descriptor)
             };
         }
 

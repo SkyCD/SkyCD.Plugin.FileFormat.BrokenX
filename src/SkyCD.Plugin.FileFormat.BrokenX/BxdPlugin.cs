@@ -163,7 +163,7 @@ public sealed class BxdPlugin : IFileFormatPluginCapability, IContentAwareFileFo
             return mutable;
         }
 
-        throw new BxdCorruptException("write payload must be a Broken X report document or node row list.");
+        throw new BxdUnsupportedWritePayloadException();
     }
 
     private static int CountItems(BxdDatabase database)
