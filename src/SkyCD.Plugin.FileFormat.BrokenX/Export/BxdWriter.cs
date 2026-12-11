@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
+using SkyCD.Plugin.FileFormat.BrokenX.Exceptions;
 using SkyCD.Plugin.FileFormat.BrokenX.Models;
 using SkyCD.Plugin.FileFormat.BrokenX.Parsing;
 
@@ -97,7 +98,7 @@ public static class BxdWriter
     {
         if (properties.Count > 255)
         {
-            throw new InvalidOperationException("A property block holds at most 255 properties.");
+            throw new BxdPropertyBlockTooLargeException();
         }
 
         buffer.WriteByte((byte)properties.Count);
@@ -118,7 +119,7 @@ public static class BxdWriter
                     buffer.Write(blob, 0, blob.Length);
                     break;
                 default:
-                    throw new InvalidOperationException($"Unknown property kind for descriptor 0x{property.Descriptor:X2}.");
+                    throw new BxdUnsupportedPropertyKindException(property.Descriptor);
             }
         }
     }
