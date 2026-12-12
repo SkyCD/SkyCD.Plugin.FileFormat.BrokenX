@@ -48,10 +48,17 @@ public sealed class BxdPlugin : IFileReader, IFileWriter, IContentAwareFileForma
             { ContentsState = record.ContentsState.ToString() });
         }
 
-        return FileFormatDataLossAssessmentBuilder.AssessEntries(
+        var losses = FileFormatDataLossAssessmentBuilder.AssessEntries(
             new FileFormatDataLossRequest(SupportedFormat.FormatId, fileName, entries, [], CultureInfo.CurrentUICulture.Name),
             FileFormatEntryFieldSupport.Id | FileFormatEntryFieldSupport.ParentId |
-            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Properties);
+            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Properties).ToList();
+        var media = entries.Where(entry => entry.Kind == nameof(CatalogRecordKind.Media)).ToArray();
+        if (media.Length > 0)
+        {
+            losses.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
+                FileFormatDataLossFields.Kind, media.Length, media[0].Name));
+        }
+        return losses;
     }
 
     /// <summary>

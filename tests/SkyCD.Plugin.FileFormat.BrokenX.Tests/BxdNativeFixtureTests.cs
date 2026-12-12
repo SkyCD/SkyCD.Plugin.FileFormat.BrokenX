@@ -23,7 +23,7 @@ public sealed class BxdNativeFixtureTests
         var document = await ReadAsync(source);
         var rows = document.Rows;
         Assert.Equal(5031, document.Summary.ImportedRecordsCount);
-        Assert.Equal(5032, rows.Count);
+        Assert.Equal(5031, rows.Count);
         Assert.Equal(160, rows.Count(row => Equals(row["kind"], "folder") && !Equals(row["name"], "sample_archive.zip")));
 
         var directories = rows.Where(row => ((string)row["name"]!).StartsWith("empty_folder_", StringComparison.Ordinal));

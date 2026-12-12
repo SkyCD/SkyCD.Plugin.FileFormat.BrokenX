@@ -11,13 +11,11 @@ namespace SkyCD.Plugin.FileFormat.BrokenX.Tests;
 public sealed class BxdReaderTests
 {
     [Fact]
-    public async Task ReadAsync_WithCanonicalEmpty_ReturnsEmptyMedia()
+    public async Task ReadAsync_WithCanonicalEmpty_ReturnsNoRecords()
     {
         using var stream = BxdFixture.StreamOf(BxdFixture.CanonicalEmpty());
         var document = await BxdFixture.ReadReportAsync(stream);
-        Assert.Single(document.Rows);
-        var media = document.Rows[0];
-        Assert.Equal("media", media["kind"]?.ToString());
+        Assert.Empty(document.Rows);
         Assert.Equal(0, document.Summary.ImportedRecordsCount);
         Assert.Equal("0x40", document.Summary.DetectedVersion);
     }
@@ -44,6 +42,8 @@ public sealed class BxdReaderTests
         Assert.Contains(rows, r => r["name"]?.ToString() == "Docs" && r["kind"]?.ToString() == "folder");
         Assert.Contains(rows, r => r["name"]?.ToString() == "loose.txt");
         var docs = rows.First(r => r["name"]?.ToString() == "Docs");
+        Assert.Null(docs["parentId"]);
+        Assert.DoesNotContain(rows, r => r["kind"]?.ToString() == "media");
         Assert.Equal(2, rows.Count(r => r["parentId"]?.ToString() == docs["nodeId"]?.ToString()));
     }
 

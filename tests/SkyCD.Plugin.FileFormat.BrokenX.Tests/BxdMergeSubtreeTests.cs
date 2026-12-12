@@ -31,7 +31,7 @@ public sealed class BxdMergeSubtreeTests
 
         var merged = BxdMergeService.Merge([first, second]);
 
-        Assert.Single(merged.Rows, r => r["kind"]?.ToString() == "media");
+        Assert.DoesNotContain(merged.Rows, r => r["kind"]?.ToString() == "media");
         Assert.Contains(merged.Rows, r => r["name"]?.ToString() == "readme.txt");
         Assert.Contains(merged.Rows, r => r["name"]?.ToString() == "loose.txt");
     }
