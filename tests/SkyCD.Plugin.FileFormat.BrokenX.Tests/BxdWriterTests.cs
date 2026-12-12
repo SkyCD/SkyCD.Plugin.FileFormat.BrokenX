@@ -12,8 +12,6 @@ namespace SkyCD.Plugin.FileFormat.BrokenX.Tests;
 
 public sealed class BxdWriterTests
 {
-    private readonly BxdPlugin plugin = new();
-
     [Fact]
     public void Write_EmptyDatabase_EmitsCanonicalBytes()
     {
@@ -95,23 +93,13 @@ public sealed class BxdWriterTests
     public async Task PluginWrite_ReadDocument_RoundTrips()
     {
         using var source = BxdFixture.StreamOf(BxdFixture.Serialize(BxdFixture.SiblingDatabase()));
-        var read = await plugin.ReadAsync(BxdFixture.ReadRequest(source));
-        Assert.True(read.Success);
+        var first = await BxdFixture.ReadReportAsync(source);
 
         using var target = new MemoryStream();
-        var write = await plugin.WriteAsync(new SkyCD.SDK.Capabilities.FileFormats.FileFormatWriteRequest
-        {
-            FormatId = "brokenx-bxd",
-            Target = target,
-            Payload = read.Payload!
-        });
-        Assert.True(write.Success);
+        await BxdFixture.WriteReportAsync(target, first.Rows);
 
         using var reread = BxdFixture.StreamOf(target.ToArray());
-        var second = await plugin.ReadAsync(BxdFixture.ReadRequest(reread));
-        Assert.True(second.Success);
-        var first = Assert.IsType<BxdReportDocument>(read.Payload);
-        var again = Assert.IsType<BxdReportDocument>(second.Payload);
+        var again = await BxdFixture.ReadReportAsync(reread);
         Assert.Equal(first.Count, again.Count);
         Assert.Equal(
             first.Rows.Select(r => r["nodeId"]?.ToString()),
@@ -144,18 +132,10 @@ public sealed class BxdWriterTests
         };
 
         using var target = new MemoryStream();
-        var write = await plugin.WriteAsync(new SkyCD.SDK.Capabilities.FileFormats.FileFormatWriteRequest
-        {
-            FormatId = "brokenx-bxd",
-            Target = target,
-            Payload = rows
-        });
-        Assert.True(write.Success);
+        await BxdFixture.WriteReportAsync(target, rows);
 
         using var reread = BxdFixture.StreamOf(target.ToArray());
-        var second = await plugin.ReadAsync(BxdFixture.ReadRequest(reread));
-        Assert.True(second.Success);
-        var document = Assert.IsType<BxdReportDocument>(second.Payload);
+        var document = await BxdFixture.ReadReportAsync(reread);
         Assert.Contains(document.Rows, r => r["name"]?.ToString() == "a.txt");
     }
 }

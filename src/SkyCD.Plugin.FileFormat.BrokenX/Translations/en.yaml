@@ -1,0 +1,24 @@
+exceptions:
+  sky_cd:
+    plugin:
+      file_format:
+        broken_x:
+          exceptions:
+            bxd_blob_length_limit_exception: "A Broken X binary field exceeds the maximum length."
+            bxd_database_size_limit_exception: "The Broken X database exceeds the maximum size."
+            bxd_depth_limit_exception: "The Broken X catalog exceeds the maximum depth of {0} levels."
+            bxd_encrypted_record_exception: "The Broken X record “{0}” is password-protected and cannot be imported."
+            bxd_field_length_limit_exception: "A Broken X field exceeds the maximum length."
+            bxd_invalid_property_descriptor_exception: "A Broken X property has an invalid descriptor (0x{0:X2})."
+            bxd_invalid_utf8_exception: "A Broken X field contains invalid UTF-8 text."
+            bxd_item_count_limit_exception: "The Broken X item count of {0} exceeds the supported limit."
+            bxd_missing_selection_exception: "Select catalog entries to export."
+            bxd_missing_signature_exception: "The file does not have a Broken X database signature."
+            bxd_property_block_too_large_exception: "A Broken X property block can contain at most 255 properties."
+            bxd_trailing_record_data_exception: "The Broken X database contains unexpected data after the last item."
+            bxd_truncated_field_exception: "A Broken X field is truncated."
+            bxd_unclosed_folders_exception: "The Broken X database ended before all folders were closed."
+            bxd_unknown_property_kind_exception: "The Broken X property descriptor 0x{0:X2} has an unknown kind."
+            bxd_unknown_selected_ids_exception: "Some selected entries were not found in the Broken X catalog."
+            bxd_unsupported_property_kind_exception: "The Broken X property descriptor 0x{0:X2} cannot be written."
+            bxd_unsupported_version_exception: "Broken X database version 0x{0:X2} is unsupported. Version 0x40 is required."

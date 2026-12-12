@@ -4,21 +4,17 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
-using SkyCD.Plugin.FileFormat.BrokenX.Models;
+using SkyCD.Plugin.FileFormat.BrokenX.Exceptions;
 
 namespace SkyCD.Plugin.FileFormat.BrokenX.Tests;
 
 public sealed class BxdReaderTests
 {
-    private readonly BxdPlugin plugin = new();
-
     [Fact]
     public async Task ReadAsync_WithCanonicalEmpty_ReturnsEmptyMedia()
     {
         using var stream = BxdFixture.StreamOf(BxdFixture.CanonicalEmpty());
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.True(result.Success);
-        var document = Assert.IsType<BxdReportDocument>(result.Payload);
+        var document = await BxdFixture.ReadReportAsync(stream);
         Assert.Single(document.Rows);
         var media = document.Rows[0];
         Assert.Equal("media", media["kind"]?.ToString());
@@ -30,9 +26,7 @@ public sealed class BxdReaderTests
     public async Task ReadAsync_WithOneItem_PreservesFields()
     {
         using var stream = BxdFixture.StreamOf(BxdFixture.Serialize(BxdFixture.OneItemDatabase()));
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.True(result.Success);
-        var document = Assert.IsType<BxdReportDocument>(result.Payload);
+        var document = await BxdFixture.ReadReportAsync(stream);
         var file = document.Rows.First(r => r["name"]?.ToString() == "readme.txt");
         Assert.Equal("file", file["kind"]?.ToString());
         var props = Assert.IsType<Dictionary<string, object?>>(file["properties"]);
@@ -45,9 +39,7 @@ public sealed class BxdReaderTests
     public async Task ReadAsync_WithSiblingsAndNesting_BuildsTree()
     {
         using var stream = BxdFixture.StreamOf(BxdFixture.Serialize(BxdFixture.SiblingDatabase()));
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.True(result.Success);
-        var document = Assert.IsType<BxdReportDocument>(result.Payload);
+        var document = await BxdFixture.ReadReportAsync(stream);
         var rows = document.Rows.ToList();
         Assert.Contains(rows, r => r["name"]?.ToString() == "Docs" && r["kind"]?.ToString() == "folder");
         Assert.Contains(rows, r => r["name"]?.ToString() == "loose.txt");
@@ -59,9 +51,7 @@ public sealed class BxdReaderTests
     public async Task ReadAsync_WithUnicode_PreservesNames()
     {
         using var stream = BxdFixture.StreamOf(BxdFixture.Serialize(BxdFixture.UnicodeDatabase()));
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.True(result.Success);
-        var document = Assert.IsType<BxdReportDocument>(result.Payload);
+        var document = await BxdFixture.ReadReportAsync(stream);
         Assert.Contains(document.Rows, r => r["name"]?.ToString() == "crème brûlée.txt");
         Assert.Contains(document.Rows, r => r["name"]?.ToString() == "日本語.txt");
     }
@@ -70,9 +60,7 @@ public sealed class BxdReaderTests
     public async Task ReadAsync_WithUnknownProperties_ReportsAndPreserves()
     {
         using var stream = BxdFixture.StreamOf(BxdFixture.Serialize(BxdFixture.UnknownPropertyDatabase()));
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.True(result.Success);
-        var document = Assert.IsType<BxdReportDocument>(result.Payload);
+        var document = await BxdFixture.ReadReportAsync(stream);
         Assert.Contains("0x45", document.Summary.UnsupportedFields);
         Assert.Contains("0x99", document.Summary.UnsupportedFields);
         Assert.Contains("0xDA", document.Summary.UnsupportedFields);
@@ -85,36 +73,32 @@ public sealed class BxdReaderTests
     public async Task ReadAsync_WithEncryptedRecord_ReturnsActionableError()
     {
         using var stream = BxdFixture.StreamOf(BxdFixture.Serialize(BxdFixture.EncryptedDatabase()));
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.False(result.Success);
-        Assert.Contains("password-protected", result.Error);
-        Assert.Contains("secret.txt", result.Error);
+        var error = await Assert.ThrowsAsync<BxdEncryptedRecordException>(() => BxdFixture.ReadReportAsync(stream));
+        Assert.Contains("password-protected", error.Message);
+        Assert.Contains("secret.txt", error.Message);
     }
 
     [Fact]
     public async Task ReadAsync_WithBadSignature_ReturnsCorruptError()
     {
         using var stream = BxdFixture.StreamOf(BxdFixture.Mutate(BxdFixture.CanonicalEmpty(), b => b[0] = 0x00));
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.False(result.Success);
-        Assert.Contains("signature", result.Error);
+        var error = await Assert.ThrowsAsync<BxdMissingSignatureException>(() => BxdFixture.ReadReportAsync(stream));
+        Assert.Contains("signature", error.Message);
     }
 
     [Fact]
     public async Task ReadAsync_WithUnsupportedVersion_ReturnsVersionError()
     {
         using var stream = BxdFixture.StreamOf(BxdFixture.Mutate(BxdFixture.CanonicalEmpty(), b => b[21] = 0x41));
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.False(result.Success);
-        Assert.Contains("0x41", result.Error);
+        var error = await Assert.ThrowsAsync<BxdUnsupportedVersionException>(() => BxdFixture.ReadReportAsync(stream));
+        Assert.Contains("0x41", error.Message);
     }
 
     [Fact]
     public async Task ReadAsync_WithTruncatedInput_ReturnsCorruptError()
     {
         using var stream = BxdFixture.StreamOf(BxdFixture.CanonicalEmpty()[..30]);
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.False(result.Success);
+        await Assert.ThrowsAsync<BxdTruncatedFieldException>(() => BxdFixture.ReadReportAsync(stream));
     }
 
     [Fact]
@@ -123,9 +107,8 @@ public sealed class BxdReaderTests
         var bytes = BxdFixture.Serialize(BxdFixture.OneItemDatabase());
         // Root property block: count at 22, first descriptor at 23. Clear kind bits -> 0x00.
         using var stream = BxdFixture.StreamOf(BxdFixture.Mutate(bytes, b => b[23] = 0x02));
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.False(result.Success);
-        Assert.Contains("descriptor", result.Error);
+        var error = await Assert.ThrowsAsync<BxdInvalidPropertyDescriptorException>(() => BxdFixture.ReadReportAsync(stream));
+        Assert.Contains("descriptor", error.Message);
     }
 
     [Fact]
@@ -134,8 +117,7 @@ public sealed class BxdReaderTests
         var bytes = BxdFixture.Serialize(BxdFixture.OneItemDatabase());
         // Item count sits right after the 16-byte root property block (offset 38).
         using var stream = BxdFixture.StreamOf(BxdFixture.Mutate(bytes, b => b[38] = 0xFF));
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.False(result.Success);
+        await Assert.ThrowsAsync<BxdTruncatedFieldException>(() => BxdFixture.ReadReportAsync(stream));
     }
 
     [Fact]
@@ -143,18 +125,16 @@ public sealed class BxdReaderTests
     {
         var bytes = new List<byte>(BxdFixture.Serialize(BxdFixture.OneItemDatabase())) { 0x00 }.ToArray();
         using var stream = BxdFixture.StreamOf(bytes);
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.False(result.Success);
-        Assert.Contains("trailing", result.Error);
+        var error = await Assert.ThrowsAsync<BxdTrailingRecordDataException>(() => BxdFixture.ReadReportAsync(stream));
+        Assert.Contains("trailing", error.Message);
     }
 
     [Fact]
     public async Task ReadAsync_WithExcessiveDepth_ReturnsCorruptError()
     {
         using var stream = BxdFixture.StreamOf(BxdFixture.Serialize(BxdFixture.DeepDatabase(70)));
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(stream));
-        Assert.False(result.Success);
-        Assert.Contains("depth", result.Error);
+        var error = await Assert.ThrowsAsync<BxdDepthLimitException>(() => BxdFixture.ReadReportAsync(stream));
+        Assert.Contains("depth", error.Message);
     }
 
     [Fact]
@@ -164,6 +144,6 @@ public sealed class BxdReaderTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         await Assert.ThrowsAnyAsync<System.OperationCanceledException>(() =>
-            plugin.ReadAsync(BxdFixture.ReadRequest(stream), cts.Token));
+            BxdFixture.ReadReportAsync(stream, cancellationToken: cts.Token));
     }
 }

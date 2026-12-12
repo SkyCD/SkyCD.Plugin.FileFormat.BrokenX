@@ -8,7 +8,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.BrokenX.Models;
-using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.BrokenX.Tests;
@@ -16,7 +15,6 @@ namespace SkyCD.Plugin.FileFormat.BrokenX.Tests;
 public sealed class BxdNativeFixtureTests
 {
     private static readonly string FixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "skycd.bxd");
-    private readonly BxdPlugin plugin = new();
 
     [Fact]
     public async Task Read_GenuineDatabase_ProjectsTreeAndFileMetadata()
@@ -80,14 +78,7 @@ public sealed class BxdNativeFixtureTests
         var document = await ReadAsync(source);
         using var target = new MemoryStream();
 
-        var result = await plugin.WriteAsync(new FileFormatWriteRequest
-        {
-            Target = target,
-            FormatId = "brokenx-bxd",
-            Payload = document
-        });
-
-        Assert.True(result.Success, result.Error);
+        await BxdFixture.WriteReportAsync(target, document.Rows);
         Assert.Equal(nativeBytes, target.ToArray());
     }
 
@@ -110,14 +101,7 @@ public sealed class BxdNativeFixtureTests
 
         var selectedRows = document.Rows.Where(row => selectedIds.Contains((string)row["nodeId"]!)).ToArray();
         using var target = new MemoryStream();
-        var result = await plugin.WriteAsync(new FileFormatWriteRequest
-        {
-            Target = target,
-            FormatId = "brokenx-bxd",
-            Payload = selectedRows
-        });
-
-        Assert.True(result.Success, result.Error);
+        await BxdFixture.WriteReportAsync(target, selectedRows);
         Assert.InRange(target.Length, 109L, source.Length - 1);
         Assert.Empty(BxdStructuralValidator.Validate(target.ToArray()));
         target.Position = 0;
@@ -128,12 +112,8 @@ public sealed class BxdNativeFixtureTests
         Assert.Equal(Properties(selectedRows[0])["BxdRootProp_C6"], Properties(recreated.Rows[0])["BxdRootProp_C6"]);
     }
 
-    private async Task<BxdReportDocument> ReadAsync(Stream source)
-    {
-        var result = await plugin.ReadAsync(BxdFixture.ReadRequest(source, "skycd.bxd"));
-        Assert.True(result.Success, result.Error);
-        return Assert.IsType<BxdReportDocument>(result.Payload);
-    }
+    private static Task<BxdReportDocument> ReadAsync(Stream source) =>
+        BxdFixture.ReadReportAsync(source, "skycd.bxd");
 
     private static Dictionary<string, object?> Properties(Dictionary<string, object?> row) =>
         Assert.IsType<Dictionary<string, object?>>(row["properties"]);

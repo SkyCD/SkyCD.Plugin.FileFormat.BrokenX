@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using SkyCD.SDK.Localization;
 using System;
 
 namespace SkyCD.Plugin.FileFormat.BrokenX.Exceptions;
@@ -10,4 +12,7 @@ namespace SkyCD.Plugin.FileFormat.BrokenX.Exceptions;
 /// omitted or rewritten, so no protected data is lost.
 /// </remarks>
 public sealed class BxdEncryptedRecordException(string itemName)
-    : InvalidOperationException($"Broken X record '{itemName}' is password-protected. Decryption is not supported; the record was left untouched.");
+    : InvalidOperationException($"Broken X record '{itemName}' is password-protected. Decryption is not supported; the record was left untouched."), IExceptionTranslationArguments
+{
+    public IReadOnlyList<object> TranslationArguments { get; } = [itemName];
+}

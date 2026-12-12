@@ -1,0 +1,24 @@
+exceptions:
+  sky_cd:
+    plugin:
+      file_format:
+        broken_x:
+          exceptions:
+            bxd_blob_length_limit_exception: "„Broken X“ dvejetainis laukas viršija ilgio ribą."
+            bxd_database_size_limit_exception: "„Broken X“ duomenų bazė viršija dydžio ribą."
+            bxd_depth_limit_exception: "„Broken X“ katalogas viršija {0} lygių gylio ribą."
+            bxd_encrypted_record_exception: "„Broken X“ įrašas „{0}“ apsaugotas slaptažodžiu ir negali būti importuotas."
+            bxd_field_length_limit_exception: "„Broken X“ laukas viršija ilgio ribą."
+            bxd_invalid_property_descriptor_exception: "„Broken X“ savybės deskriptorius netinkamas (0x{0:X2})."
+            bxd_invalid_utf8_exception: "„Broken X“ lauke yra netinkamas UTF-8 tekstas."
+            bxd_item_count_limit_exception: "„Broken X“ įrašų skaičius {0} viršija leistiną ribą."
+            bxd_missing_selection_exception: "Pasirinkite eksportuojamus katalogo įrašus."
+            bxd_missing_signature_exception: "Failas neturi „Broken X“ duomenų bazės signatūros."
+            bxd_property_block_too_large_exception: "„Broken X“ savybių bloke gali būti daugiausia 255 savybės."
+            bxd_trailing_record_data_exception: "Po paskutinio „Broken X“ duomenų bazės įrašo yra netikėtų duomenų."
+            bxd_truncated_field_exception: "„Broken X“ laukas nepilnas."
+            bxd_unclosed_folders_exception: "„Broken X“ duomenų bazė baigėsi neuždarius visų aplankų."
+            bxd_unknown_property_kind_exception: "„Broken X“ savybės deskriptorius 0x{0:X2} yra nežinomo tipo."
+            bxd_unknown_selected_ids_exception: "Kai kurių pasirinktų įrašų nepavyko rasti „Broken X“ kataloge."
+            bxd_unsupported_property_kind_exception: "„Broken X“ savybės deskriptoriaus 0x{0:X2} negalima įrašyti."
+            bxd_unsupported_version_exception: "„Broken X“ duomenų bazės versija 0x{0:X2} nepalaikoma. Reikalinga 0x40 versija."

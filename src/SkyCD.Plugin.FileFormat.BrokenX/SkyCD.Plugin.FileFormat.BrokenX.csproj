@@ -22,4 +22,7 @@
     <ItemGroup>
         <None Include="../../README.md;../../LICENSE" Pack="true" PackagePath="/" />
     </ItemGroup>
+    <ItemGroup>
+        <EmbeddedResource Include="Translations/*.yaml" />
+    </ItemGroup>
 </Project>
