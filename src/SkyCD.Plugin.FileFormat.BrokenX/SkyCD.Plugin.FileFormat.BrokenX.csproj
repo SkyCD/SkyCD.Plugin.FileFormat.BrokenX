@@ -11,7 +11,7 @@
         <AssemblyTitle>Broken X Disk Manager</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
-        <Version>0.1.3</Version>
+        <Version>0.1.4</Version>
         <PackageId>SkyCD.Plugin.FileFormat.BrokenX</PackageId>
         <Description>Open and save Broken X Disk Manager databases (.bxd).</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
