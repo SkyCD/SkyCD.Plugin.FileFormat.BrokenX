@@ -41,28 +41,23 @@ public static class BxdReportBuilder
         var rows = new List<Dictionary<string, object?>>();
         var unknownDescriptors = new SortedSet<string>(StringComparer.Ordinal);
 
-        var mediaId = $"media:{mediaName}";
         var mediaProperties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
             ["BxdSource"] = "brokenx-native"
         };
         WriteProperties(mediaProperties, database.RootProperties, RootPropPrefix, RootPropOrderKey, unknownDescriptors);
-        rows.Add(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["nodeId"] = mediaId,
-            ["parentId"] = null,
-            ["kind"] = "media",
-            ["name"] = mediaName,
-            ["sizeBytes"] = "0",
-            ["properties"] = mediaProperties
-        });
-
         var imported = 0;
         var counter = new Dictionary<string, int>(StringComparer.Ordinal);
         var usesNativeRecordFlags = database.UsesNativeRecordFlags;
         foreach (var root in database.Roots)
         {
-            AppendItem(rows, root, mediaId, mediaName, unknownDescriptors, counter, usesNativeRecordFlags, ref imported);
+            var rootIndex = rows.Count;
+            AppendItem(rows, root, null, mediaName, unknownDescriptors, counter, usesNativeRecordFlags, ref imported);
+            var rootProperties = (Dictionary<string, object?>)rows[rootIndex]["properties"]!;
+            foreach (var (key, value) in mediaProperties)
+            {
+                rootProperties[key] = value;
+            }
         }
 
         var summary = new BxdImportSummary(
@@ -80,7 +75,7 @@ public static class BxdReportBuilder
     private static void AppendItem(
         List<Dictionary<string, object?>> rows,
         BxdItem item,
-        string parentId,
+        string? parentId,
         string currentPath,
         SortedSet<string> unknownDescriptors,
         Dictionary<string, int> counter,
@@ -177,16 +172,6 @@ public static class BxdReportBuilder
         var itemsById = new Dictionary<string, (BxdItem Item, string? ParentId)>(StringComparer.Ordinal);
         var rowOrder = new List<string>();
 
-        var mediaIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var row in rows)
-        {
-            if (string.Equals(row.TryGetValue("kind", out var kindValue) ? kindValue?.ToString() : null, "media", StringComparison.OrdinalIgnoreCase) &&
-                row.TryGetValue("nodeId", out var mediaIdValue) && mediaIdValue?.ToString() is { } mediaId)
-            {
-                mediaIds.Add(mediaId);
-            }
-        }
-
         foreach (var row in rows)
         {
             var nodeId = row.TryGetValue("nodeId", out var idValue) ? idValue?.ToString() : null;
@@ -194,7 +179,7 @@ public static class BxdReportBuilder
                 preservedValue is Dictionary<string, object?> preservedDict
                     ? preservedDict
                     : new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-            if (string.IsNullOrWhiteSpace(nodeId) || mediaIds.Contains(nodeId) || !itemsById.TryAdd(nodeId, (new BxdItem
+            if (string.IsNullOrWhiteSpace(nodeId) || !itemsById.TryAdd(nodeId, (new BxdItem
             {
                 Flags = (ushort)(ReadBaseFlags(preserved) & ~BxdFormat.StructuralMask),
                 Name = row.TryGetValue("name", out var nameValue) ? nameValue?.ToString() ?? nodeId : nodeId,
@@ -210,12 +195,12 @@ public static class BxdReportBuilder
             ReadProperties(row, PropPrefix, PropOrderKey, itemsById[nodeId].Item.Metadata);
         }
 
-        // The database root carries the first media row's root properties, or canonical defaults.
-        var mediaRow = rows.FirstOrDefault(r =>
-            string.Equals(r.TryGetValue("kind", out var kindValue) ? kindValue?.ToString() : null, "media", StringComparison.OrdinalIgnoreCase));
-        if (mediaRow is not null)
+        // Imported top-level entries carry the original database root properties.
+        var metadataRow = rows.FirstOrDefault(r => r.TryGetValue("properties", out var value) &&
+            value is Dictionary<string, object?> properties && properties.ContainsKey(RootPropOrderKey));
+        if (metadataRow is not null)
         {
-            ReadProperties(mediaRow, RootPropPrefix, RootPropOrderKey, database.RootProperties);
+            ReadProperties(metadataRow, RootPropPrefix, RootPropOrderKey, database.RootProperties);
         }
 
         if (database.RootProperties.Count == 0)
@@ -228,7 +213,7 @@ public static class BxdReportBuilder
         foreach (var nodeId in rowOrder)
         {
             var (item, parentId) = itemsById[nodeId];
-            if (!string.IsNullOrWhiteSpace(parentId) && !mediaIds.Contains(parentId) && itemsById.TryGetValue(parentId, out var parent))
+            if (!string.IsNullOrWhiteSpace(parentId) && itemsById.TryGetValue(parentId, out var parent))
             {
                 parent.Item.Children.Add(item);
             }

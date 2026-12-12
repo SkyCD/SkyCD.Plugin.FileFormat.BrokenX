@@ -7,11 +7,23 @@ using Xunit;
 using SkyCD.Plugin.FileFormat.BrokenX.Export;
 using SkyCD.Plugin.FileFormat.BrokenX.Models;
 using SkyCD.Plugin.FileFormat.BrokenX.Parsing;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Plugin.FileFormat.BrokenX.Tests;
 
 public sealed class BxdWriterTests
 {
+    [Fact]
+    public async Task MediaRootReportsKindLoss()
+    {
+        var records = new[] { new CatalogRecord("disk", "Disk", CatalogRecordKind.Media) };
+        var losses = await new BxdPlugin().AssessDataLossAsync("catalog.bxd", records.ToAsyncEnumerable());
+
+        Assert.Contains(losses, item => item.Category == FileFormatDataLossCategories.Entries &&
+            item.Name == FileFormatDataLossFields.Kind && item.AffectedCount == 1);
+    }
+
     [Fact]
     public void Write_EmptyDatabase_EmitsCanonicalBytes()
     {
@@ -136,6 +148,9 @@ public sealed class BxdWriterTests
 
         using var reread = BxdFixture.StreamOf(target.ToArray());
         var document = await BxdFixture.ReadReportAsync(reread);
-        Assert.Contains(document.Rows, r => r["name"]?.ToString() == "a.txt");
+        var root = Assert.Single(document.Rows, r => r["name"]?.ToString() == "Disk");
+        var file = Assert.Single(document.Rows, r => r["name"]?.ToString() == "a.txt");
+        Assert.Null(root["parentId"]);
+        Assert.Equal(root["nodeId"], file["parentId"]);
     }
 }
