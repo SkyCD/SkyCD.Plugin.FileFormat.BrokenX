@@ -30,6 +30,7 @@ public static class BxdFormat
 
     internal const byte CategoriesPropertyDescriptor = 0xC6;
     internal const ushort NativeDirectoryFlag = 0x0001;
+    internal const ushort NativeVolumeFlag = 0x0020;
     internal const byte NativeChecksumPropertyDescriptor = 0x8C;
 
     /// <summary>
