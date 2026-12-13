@@ -217,18 +217,12 @@ public static class BxdReportBuilder
         foreach (var nodeId in rowOrder)
         {
             var (item, parentId, kind, hasPreservedFlags) = itemsById[nodeId];
-            if (!usesNativeRecordFlags || !hasPreservedFlags)
+            if ((!usesNativeRecordFlags || !hasPreservedFlags) &&
+                (string.Equals(kind, "folder", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(kind, "media", StringComparison.OrdinalIgnoreCase)))
             {
-                if (string.Equals(kind, "folder", StringComparison.OrdinalIgnoreCase))
-                {
-                    item.Flags |= BxdFormat.NativeDirectoryFlag;
-                    needsCategories = true;
-                }
-                else if (string.Equals(kind, "media", StringComparison.OrdinalIgnoreCase))
-                {
-                    item.Flags |= BxdFormat.NativeDirectoryFlag | BxdFormat.NativeVolumeFlag;
-                    needsCategories = true;
-                }
+                item.Flags |= BxdFormat.NativeDirectoryFlag;
+                needsCategories = true;
             }
 
             if (!string.IsNullOrWhiteSpace(parentId) && itemsById.TryGetValue(parentId, out var parent))

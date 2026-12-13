@@ -123,9 +123,9 @@ public sealed class BxdWriterTests
     }
 
     [Theory]
-    [InlineData(CatalogRecordKind.Folder, 0x2001)]
-    [InlineData(CatalogRecordKind.Media, 0x2021)]
-    public async Task PluginWrite_UsesNativeFlagsForFolders(CatalogRecordKind rootKind, ushort expectedRootFlags)
+    [InlineData(CatalogRecordKind.Folder)]
+    [InlineData(CatalogRecordKind.Media)]
+    public async Task PluginWrite_UsesNativeFlagsForFolders(CatalogRecordKind rootKind)
     {
         using var workspace = new SkyCD.TestSupport.TestWorkspace();
         var path = workspace.GetPath("catalog.bxd");
@@ -143,7 +143,7 @@ public sealed class BxdWriterTests
         var database = BxdReader.Read(saved, default);
         Assert.Contains(database.RootProperties, property => property.Descriptor == 0xC6);
         var library = Assert.Single(database.Roots);
-        Assert.Equal(expectedRootFlags, library.Flags);
+        Assert.Equal(0x2001, library.Flags);
         Assert.Collection(library.Children,
             music =>
             {

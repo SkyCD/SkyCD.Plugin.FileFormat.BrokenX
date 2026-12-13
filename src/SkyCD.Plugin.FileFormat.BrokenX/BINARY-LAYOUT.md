@@ -87,7 +87,6 @@ When the root `0xC6` blob begins with the category signature, the fixture
 establishes these item semantics:
 
 - Base flag bit `0x0001` identifies directories, including empty directories.
-- The native volume record also sets base flag bit `0x0020`.
 - For files, `field14` is byte size and `field18` is Unix modification time.
 - The text property `0x8C` can contain an MD5 digest. The fixture uses 32
   hexadecimal characters and has 98 placeholder values ending with
@@ -99,7 +98,8 @@ establishes these item semantics:
 Category-less archives retain the original plugin convention of rejecting base
 flag bit `0x0001` as protected. A genuine protected record format has not been
 verified. On export from SkyCD rows, fresh folders and folders from legacy
-SkyCD archives receive the directory bit. When introducing native flags to an
+SkyCD archives receive the directory bit. New SkyCD media records also export
+as navigable folders. When introducing native flags to an
 archive, SkyCD adds an empty category section.
 
 ## Reader algorithm
