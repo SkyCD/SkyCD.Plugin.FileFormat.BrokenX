@@ -97,7 +97,10 @@ establishes these item semantics:
 
 Category-less archives retain the original plugin convention of rejecting base
 flag bit `0x0001` as protected. A genuine protected record format has not been
-verified.
+verified. On export from SkyCD rows, fresh folders and folders from legacy
+SkyCD archives receive the directory bit. New SkyCD media records also export
+as navigable folders. When introducing native flags to an
+archive, SkyCD adds an empty category section.
 
 ## Reader algorithm
 

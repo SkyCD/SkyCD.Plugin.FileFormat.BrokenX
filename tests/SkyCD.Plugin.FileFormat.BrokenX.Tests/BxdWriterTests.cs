@@ -104,7 +104,7 @@ public sealed class BxdWriterTests
     [Fact]
     public async Task PluginWrite_ReadDocument_RoundTrips()
     {
-        using var source = BxdFixture.StreamOf(BxdFixture.Serialize(BxdFixture.SiblingDatabase()));
+        using var source = BxdFixture.StreamOf(BxdFixture.Serialize(BxdFixture.NestedDatabase(3)));
         var first = await BxdFixture.ReadReportAsync(source);
 
         using var target = new MemoryStream();
@@ -113,9 +113,52 @@ public sealed class BxdWriterTests
         using var reread = BxdFixture.StreamOf(target.ToArray());
         var again = await BxdFixture.ReadReportAsync(reread);
         Assert.Equal(first.Count, again.Count);
+        target.Position = 0;
+        var upgraded = BxdReader.Read(target, default);
+        Assert.Contains(upgraded.RootProperties, property => property.Descriptor == 0xC6);
+        Assert.Equal(1, Assert.Single(upgraded.Roots).Flags & 1);
         Assert.Equal(
             first.Rows.Select(r => r["nodeId"]?.ToString()),
             again.Rows.Select(r => r["nodeId"]?.ToString()));
+    }
+
+    [Theory]
+    [InlineData(CatalogRecordKind.Folder)]
+    [InlineData(CatalogRecordKind.Media)]
+    public async Task PluginWrite_UsesNativeFlagsForFolders(CatalogRecordKind rootKind)
+    {
+        using var workspace = new SkyCD.TestSupport.TestWorkspace();
+        var path = workspace.GetPath("catalog.bxd");
+        var records = new[]
+        {
+            new CatalogRecord("library", "Library", rootKind),
+            new CatalogRecord("music", "Music", CatalogRecordKind.Folder) { ParentId = "library" },
+            new CatalogRecord("song", "song.mp3", CatalogRecordKind.File) { ParentId = "music" },
+            new CatalogRecord("empty", "Empty", CatalogRecordKind.Folder) { ParentId = "library" }
+        };
+
+        await new BxdPlugin().WriteAsync(path, records.ToAsyncEnumerable());
+
+        await using var saved = File.OpenRead(path);
+        var database = BxdReader.Read(saved, default);
+        Assert.Contains(database.RootProperties, property => property.Descriptor == 0xC6);
+        var library = Assert.Single(database.Roots);
+        Assert.Equal(0x2001, library.Flags);
+        Assert.Collection(library.Children,
+            music =>
+            {
+                Assert.Equal("Music", music.Name);
+                Assert.Equal(0x0001, music.Flags);
+                Assert.Equal(0x6000, Assert.Single(music.Children).Flags);
+            },
+            empty =>
+            {
+                Assert.Equal("Empty", empty.Name);
+                Assert.Equal(0x6001, empty.Flags);
+            });
+        var reread = await new BxdPlugin().ReadAsync(path).Records.ToArrayAsync();
+        Assert.Equal(new[] { CatalogRecordKind.Folder, CatalogRecordKind.Folder, CatalogRecordKind.File,
+            CatalogRecordKind.Folder }, reread.Select(record => record.Kind));
     }
 
     [Fact]
@@ -150,6 +193,7 @@ public sealed class BxdWriterTests
         var document = await BxdFixture.ReadReportAsync(reread);
         var root = Assert.Single(document.Rows, r => r["name"]?.ToString() == "Disk");
         var file = Assert.Single(document.Rows, r => r["name"]?.ToString() == "a.txt");
+        Assert.Equal("folder", root["kind"]);
         Assert.Null(root["parentId"]);
         Assert.Equal(root["nodeId"], file["parentId"]);
     }

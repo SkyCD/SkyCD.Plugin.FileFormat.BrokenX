@@ -160,8 +160,8 @@ public static class BxdReportBuilder
     /// Rebuilds a database from flat node rows (round-trip and fresh writes).
     /// </summary>
     /// <remarks>
-    /// Rows carrying preserved <c>Bxd*</c> properties restore their raw fields verbatim; other rows
-    /// are written with neutral defaults. Orphaned rows (dangling parent links) attach to the database
+    /// Rows from native Broken X catalogs retain their raw fields. Fresh and legacy
+    /// SkyCD folders receive the native directory flag. Orphaned rows (dangling parent links) attach to the database
     /// root instead of being dropped.
     /// </remarks>
     public static BxdDatabase ToDatabase(IReadOnlyList<Dictionary<string, object?>> rows)
@@ -169,7 +169,7 @@ public static class BxdReportBuilder
         ArgumentNullException.ThrowIfNull(rows);
 
         var database = new BxdDatabase();
-        var itemsById = new Dictionary<string, (BxdItem Item, string? ParentId)>(StringComparer.Ordinal);
+        var itemsById = new Dictionary<string, (BxdItem Item, string? ParentId, string? Kind, bool HasPreservedFlags)>(StringComparer.Ordinal);
         var rowOrder = new List<string>();
 
         foreach (var row in rows)
@@ -186,7 +186,9 @@ public static class BxdReportBuilder
                 NameBytes = ReadNameBytes(preserved),
                 Field14 = ReadUInt(preserved, Field14Key),
                 Field18 = ReadUInt(preserved, Field18Key)
-            }, row.TryGetValue("parentId", out var parentValue) ? parentValue?.ToString() : null)))
+            }, row.TryGetValue("parentId", out var parentValue) ? parentValue?.ToString() : null,
+                row.TryGetValue("kind", out var kindValue) ? kindValue?.ToString() : null,
+                preserved.ContainsKey(BaseFlagsKey))))
             {
                 continue;
             }
@@ -210,9 +212,19 @@ public static class BxdReportBuilder
             database.RootProperties.Add(new BxdProperty(0x4F, 0x04150953u));
         }
 
+        var usesNativeRecordFlags = database.UsesNativeRecordFlags;
+        var needsCategories = false;
         foreach (var nodeId in rowOrder)
         {
-            var (item, parentId) = itemsById[nodeId];
+            var (item, parentId, kind, hasPreservedFlags) = itemsById[nodeId];
+            if ((!usesNativeRecordFlags || !hasPreservedFlags) &&
+                (string.Equals(kind, "folder", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(kind, "media", StringComparison.OrdinalIgnoreCase)))
+            {
+                item.Flags |= BxdFormat.NativeDirectoryFlag;
+                needsCategories = true;
+            }
+
             if (!string.IsNullOrWhiteSpace(parentId) && itemsById.TryGetValue(parentId, out var parent))
             {
                 parent.Item.Children.Add(item);
@@ -221,6 +233,13 @@ public static class BxdReportBuilder
             {
                 database.Roots.Add(item);
             }
+        }
+
+        if (needsCategories && !usesNativeRecordFlags)
+        {
+            // Native category section header with a zero category count.
+            database.RootProperties.Add(new BxdProperty(BxdFormat.CategoriesPropertyDescriptor,
+                "Broken X Categories\r\n\x1a\0\x11\x03\0\0\0"u8.ToArray()));
         }
 
         return database;
