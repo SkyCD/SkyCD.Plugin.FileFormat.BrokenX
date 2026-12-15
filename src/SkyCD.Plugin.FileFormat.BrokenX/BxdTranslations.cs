@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Localization;
@@ -6,7 +7,7 @@ namespace SkyCD.Plugin.FileFormat.BrokenX;
 
 public sealed class BxdTranslations : IPluginCapability
 {
-    public BxdTranslations(ITranslationRegistry registry)
+    public BxdTranslations(ITranslationService registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         registry.RegisterCatalog(new EmbeddedTranslationCatalog(typeof(BxdTranslations).Assembly,
