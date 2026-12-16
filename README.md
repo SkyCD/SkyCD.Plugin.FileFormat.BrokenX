@@ -76,7 +76,7 @@ Two helper classes are public for code that composes with this format:
 
 - Report bugs and request features through [GitHub Issues](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.BrokenX/issues).
 - To add a feature, fork the repository and open a pull request against `main`.
-- Development setup: .NET 10; restore requires access to the SkyCD GitHub Packages feed, which
+- Development setup: the current .NET SDK; restore requires access to the SkyCD GitHub Packages feed, which
   hosts the `SkyCD.SDK` package this plugin builds against. No local SkyCD checkout is needed.
 - Build and test:
   `dotnet build src/SkyCD.Plugin.FileFormat.BrokenX/SkyCD.Plugin.FileFormat.BrokenX.csproj -c Release`
