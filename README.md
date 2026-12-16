@@ -6,11 +6,12 @@
 
 # Broken X Disk Manager
 
-[Broken X Disk Manager](https://www.brokenx.com/dm/) is an older file manager that stores its
-catalog of folders, files and disk contents in a `.bxd` database file. This plugin lets SkyCD open
-those catalogs and save them back. If you kept old Broken X catalogs on disk or floppies, you can
-browse them in SkyCD side by side with your other catalogs, and edits you make are written back in
-the same format, so the original program can still read the files.
+This plugin lets SkyCD open catalogs made by [Broken X Disk Manager](https://www.brokenx.com/dm/),
+an older file manager that keeps a catalog of folders, files and disk contents. With it installed,
+those `.bxd` catalog files appear in SkyCD as ordinary catalogs: you can browse the folders and
+files the catalog recorded, search for entries, and see the sizes and properties stored in it. The
+plugin also saves back, so edits you make are written in the same format and the original program
+can still read the files.
 
 ## Installation
 
@@ -28,19 +29,39 @@ the same format, so the original program can still read the files.
    your SkyCD plugin folder (set under **Options → Plugins → Plugin folder**).
 3. In **Options → Plugins**, rescan the plugin folder if SkyCD does not pick the plugin up.
 
-## Usage
+## Opening a catalog
 
-1. With the plugin installed, choose **Open Catalog** in SkyCD and select a Broken X database, for
-   example `backup-2004.bxd`. SkyCD recognizes the file by its contents, so even a misnamed file
-   still opens.
-2. The catalog appears in the main window as folders and files with their sizes and properties,
-   the same as any other SkyCD catalog.
-3. Make your edits, then use **Save Catalog** or **Save Catalog As** and choose the Broken X
-   Database format to write the `.bxd` file back. A catalog you did not change is saved
-   byte-for-byte identical to the original, including fields this plugin does not know about.
+Choose **File → Open…** (`Ctrl+O`), set the file type list to **Broken X Database** or
+**All supported files**, and pick a catalog file, for example `backup-2004.bxd`. SkyCD recognizes
+the file by its contents, so even a misnamed file still opens. The plugin adds no settings page and
+no window of its own.
 
-Records that are password-protected inside Broken X Disk Manager cannot be imported; SkyCD shows a
-message naming the record.
+## What this plugin supports
+
+Imported from each Broken X database:
+
+- **Folders and files**: each top level item becomes a top level entry. Items that hold other
+  items, or that the catalog marked as directories, become folders, and leaf items become files,
+  keeping the names and the hierarchy the catalog stored.
+- **Sizes and dates**: a file entry carries the size the catalog recorded, and an entry carries
+  `last_write_time` when the catalog stored one.
+- **Checksums**: an entry carries `skycd.bxd_md5` when the catalog stored an MD5 checksum for it.
+- **Stored properties**: every property the catalog stored travels with the entry, including
+  properties this plugin does not interpret, so they survive a save.
+
+When you save the catalog, SkyCD writes the `.bxd` file again. A catalog you did not change is
+saved byte-for-byte identical to the original: names, hierarchy, sizes, dates and every stored
+property, including fields this plugin does not know about, are written back verbatim.
+
+Not supported:
+
+- **Password-protected records**: a record that is password-protected inside Broken X Disk Manager
+  cannot be imported. SkyCD shows a message naming the record.
+- **Other database versions**: only Broken X database version 0x40 imports.
+- **Size limits**: a database over 256 MiB, a catalog with more than 1,000,000 items, or nesting
+  deeper than 64 levels produces an error message.
+- **Damaged files**: a truncated field, invalid text encoding, or unexpected data after the last
+  item produces an error message instead of a half imported catalog.
 
 ## API
 
