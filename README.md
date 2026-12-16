@@ -82,7 +82,3 @@ Two helper classes are public for code that composes with this format:
   `dotnet build src/SkyCD.Plugin.FileFormat.BrokenX/SkyCD.Plugin.FileFormat.BrokenX.csproj -c Release`
   and
   `dotnet test tests/SkyCD.Plugin.FileFormat.BrokenX.Tests/SkyCD.Plugin.FileFormat.BrokenX.Tests.csproj -c Release`.
-
-## License
-
-[MIT](LICENSE). Bundled dependencies retain their own licenses.
