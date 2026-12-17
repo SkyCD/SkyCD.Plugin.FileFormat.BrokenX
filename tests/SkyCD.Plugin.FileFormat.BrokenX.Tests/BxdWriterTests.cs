@@ -1,3 +1,4 @@
+using SkyCD.Testing;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -18,7 +19,7 @@ public sealed class BxdWriterTests
     public async Task MediaRootReportsKindLoss()
     {
         var records = new[] { new CatalogRecord("disk", "Disk", CatalogRecordKind.Media) };
-        var losses = await new BxdPlugin().AssessDataLossAsync("catalog.bxd", records.ToAsyncEnumerable());
+        var losses = await new BxdPlugin().AssessDataLossAsync("catalog.bxd", new InMemoryCatalogRepository(records));
 
         Assert.Contains(losses, item => item.Category == FileFormatDataLossCategories.Entries &&
             item.Name == FileFormatDataLossFields.Kind && item.AffectedCount == 1);
@@ -137,7 +138,7 @@ public sealed class BxdWriterTests
             new CatalogRecord("empty", "Empty", CatalogRecordKind.Folder) { ParentId = "library" }
         };
 
-        await new BxdPlugin().WriteAsync(path, records.ToAsyncEnumerable());
+        await new BxdPlugin().WriteAsync(path, new InMemoryCatalogRepository(records));
 
         await using var saved = File.OpenRead(path);
         var database = BxdReader.Read(saved, default);

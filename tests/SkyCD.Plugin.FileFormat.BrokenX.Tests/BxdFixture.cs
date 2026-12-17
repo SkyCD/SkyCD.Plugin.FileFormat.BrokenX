@@ -1,3 +1,4 @@
+using SkyCD.Testing;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -183,7 +184,7 @@ public static class BxdFixture
             Properties = (Dictionary<string, object?>)row["properties"]!
         });
         IFileWriter plugin = new BxdPlugin();
-        await plugin.WriteAsync(path, records.ToAsyncEnumerable());
+        await plugin.WriteAsync(path, new InMemoryCatalogRepository(records));
         await using var file = File.OpenRead(path);
         await file.CopyToAsync(target);
     }
