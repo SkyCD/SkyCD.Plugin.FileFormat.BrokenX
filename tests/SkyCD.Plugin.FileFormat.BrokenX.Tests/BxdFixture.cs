@@ -181,7 +181,7 @@ public static class BxdFixture
             Enum.Parse<CatalogRecordKind>((string)row["kind"]!, ignoreCase: true))
         {
             ParentId = (string?)row["parentId"],
-            Properties = (Dictionary<string, object?>)row["properties"]!
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection((Dictionary<string, object?>)row["properties"]!)
         });
         IFileWriter plugin = new BxdPlugin();
         await plugin.WriteAsync(path, new InMemoryCatalogRepository(records));

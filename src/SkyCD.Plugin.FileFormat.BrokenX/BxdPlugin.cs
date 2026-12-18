@@ -134,7 +134,7 @@ public sealed class BxdPlugin : IFileReader, IFileWriter, IContentAwareFileForma
             {
                 ParentId = (string?)row["parentId"],
                 Size = long.Parse((string)row["sizeBytes"]!, CultureInfo.InvariantCulture),
-                Properties = (Dictionary<string, object?>)row["properties"]!
+                Properties = new SkyCD.SDK.Properties.PropertiesCollection((Dictionary<string, object?>)row["properties"]!)
             };
         }
 
