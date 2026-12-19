@@ -4,7 +4,7 @@
 [![Downloads](https://img.shields.io/github/downloads/SkyCD/SkyCD.Plugin.FileFormat.BrokenX/total?style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.BrokenX/releases)
 [![SkyCD v3.0+](https://img.shields.io/badge/SkyCD-v3.0%2B-blue?style=flat-square)](https://github.com/SkyCD/SkyCD/releases)
 
-# Broken X Disk Manager
+# Broken X Disk Manager Fileformats
 
 This plugin lets SkyCD open catalogs made by [Broken X Disk Manager](https://www.brokenx.com/dm/),
 an older file manager that keeps a catalog of folders, files and disk contents. With it installed,
@@ -18,7 +18,7 @@ can still read the files.
 ### From the SkyCD marketplace (recommended)
 
 1. Open SkyCD and go to **Options → Plugins**.
-2. Search for "Broken X Disk Manager" in the marketplace and choose **Install**.
+2. Search for "Broken X Disk Manager Fileformats" in the marketplace and choose **Install**.
 3. SkyCD activates the plugin; restart is not required.
 
 ### Manual installation
