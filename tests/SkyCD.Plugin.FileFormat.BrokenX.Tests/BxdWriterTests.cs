@@ -1,4 +1,5 @@
 using SkyCD.Testing;
+using SkyCD.SDK.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -18,7 +19,7 @@ public sealed class BxdWriterTests
     [Fact]
     public async Task MediaRootReportsKindLoss()
     {
-        var records = new[] { new CatalogRecord("disk", "Disk", CatalogRecordKind.Media) };
+        var records = new[] { new CatalogItem("disk", "Disk", CatalogItemKind.Media) };
         var losses = await new BxdPlugin().AssessDataLossAsync("catalog.bxd", new InMemoryCatalogRepository(records));
 
         Assert.Contains(losses, item => item.Category == FileFormatDataLossCategories.Entries &&
@@ -124,18 +125,18 @@ public sealed class BxdWriterTests
     }
 
     [Theory]
-    [InlineData(CatalogRecordKind.Folder)]
-    [InlineData(CatalogRecordKind.Media)]
-    public async Task PluginWrite_UsesNativeFlagsForFolders(CatalogRecordKind rootKind)
+    [InlineData(CatalogItemKind.Folder)]
+    [InlineData(CatalogItemKind.Media)]
+    public async Task PluginWrite_UsesNativeFlagsForFolders(CatalogItemKind rootKind)
     {
         using var workspace = new SkyCD.TestSupport.TestWorkspace();
         var path = workspace.GetPath("catalog.bxd");
         var records = new[]
         {
-            new CatalogRecord("library", "Library", rootKind),
-            new CatalogRecord("music", "Music", CatalogRecordKind.Folder) { ParentId = "library" },
-            new CatalogRecord("song", "song.mp3", CatalogRecordKind.File) { ParentId = "music" },
-            new CatalogRecord("empty", "Empty", CatalogRecordKind.Folder) { ParentId = "library" }
+            new CatalogItem("library", "Library", rootKind),
+            new CatalogItem("music", "Music", CatalogItemKind.Folder) { ParentId = "library" },
+            new CatalogItem("song", "song.mp3", CatalogItemKind.File) { ParentId = "music" },
+            new CatalogItem("empty", "Empty", CatalogItemKind.Folder) { ParentId = "library" }
         };
 
         await new BxdPlugin().WriteAsync(path, new InMemoryCatalogRepository(records));
@@ -157,9 +158,11 @@ public sealed class BxdWriterTests
                 Assert.Equal("Empty", empty.Name);
                 Assert.Equal(0x6001, empty.Flags);
             });
-        var reread = await new BxdPlugin().ReadAsync(path).Records.ToArrayAsync();
-        Assert.Equal(new[] { CatalogRecordKind.Folder, CatalogRecordKind.Folder, CatalogRecordKind.File,
-            CatalogRecordKind.Folder }, reread.Select(record => record.Kind));
+        using var rereadCatalog = new InMemoryCatalogRepository();
+        await new BxdPlugin().ReadAsync(path, rereadCatalog);
+        var reread = await rereadCatalog.Items.GetAll().ToArrayAsync();
+        Assert.Equal(new[] { CatalogItemKind.Folder, CatalogItemKind.Folder, CatalogItemKind.File,
+            CatalogItemKind.Folder }, reread.Select(record => record.Kind));
     }
 
     [Fact]

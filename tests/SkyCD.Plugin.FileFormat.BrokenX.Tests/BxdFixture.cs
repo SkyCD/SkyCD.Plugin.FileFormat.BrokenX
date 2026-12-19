@@ -1,4 +1,5 @@
 using SkyCD.Testing;
+using SkyCD.SDK.Models;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -160,8 +161,9 @@ public static class BxdFixture
         }
 
         IFileReader plugin = new BxdPlugin();
-        var result = plugin.ReadAsync(path, cancellationToken);
-        var records = await result.Records.ToArrayAsync();
+        using var result = new InMemoryCatalogRepository();
+        await plugin.ReadAsync(path, result, cancellationToken);
+        var records = await result.Items.GetAll().ToArrayAsync();
         return new BxdReportDocument(records.Select(record => new Dictionary<string, object?>
         {
             ["nodeId"] = record.Id,
@@ -170,15 +172,15 @@ public static class BxdFixture
             ["name"] = record.Name,
             ["sizeBytes"] = record.Size.ToString(CultureInfo.InvariantCulture),
             ["properties"] = new Dictionary<string, object?>(record.Properties, StringComparer.OrdinalIgnoreCase)
-        }).ToArray(), (BxdImportSummary)result.Metadata["importSummary"]!);
+        }).ToArray(), (BxdImportSummary)result.Properties["importSummary"]!);
     }
 
     public static async Task WriteReportAsync(Stream target, IReadOnlyList<Dictionary<string, object?>> rows)
     {
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("catalog.bxd");
-        var records = rows.Select(row => new CatalogRecord((string)row["nodeId"]!, (string)row["name"]!,
-            Enum.Parse<CatalogRecordKind>((string)row["kind"]!, ignoreCase: true))
+        var records = rows.Select(row => new CatalogItem((string)row["nodeId"]!, (string)row["name"]!,
+            Enum.Parse<CatalogItemKind>((string)row["kind"]!, ignoreCase: true))
         {
             ParentId = (string?)row["parentId"],
             Properties = new SkyCD.SDK.Properties.PropertiesCollection((Dictionary<string, object?>)row["properties"]!)
