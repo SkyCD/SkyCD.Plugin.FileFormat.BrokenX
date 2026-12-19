@@ -1,4 +1,5 @@
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -37,9 +38,9 @@ public sealed class BxdPlugin : IFileReader, IFileWriter, IContentAwareFileForma
             CanWrite: true);
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        ICatalogReadRepository catalog, CancellationToken cancellationToken = default)
+        ICatalog catalog, CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         var entries = new List<FileFormatDataLossEntry>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
@@ -54,7 +55,7 @@ public sealed class BxdPlugin : IFileReader, IFileWriter, IContentAwareFileForma
             new FileFormatDataLossRequest(SupportedFormat.FormatId, fileName, entries, [], CultureInfo.CurrentUICulture.Name),
             FileFormatEntryFieldSupport.Id | FileFormatEntryFieldSupport.ParentId |
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Properties).ToList();
-        var media = entries.Where(entry => entry.Kind == nameof(CatalogRecordKind.Media)).ToArray();
+        var media = entries.Where(entry => entry.Kind == nameof(CatalogItemKind.Media)).ToArray();
         if (media.Length > 0)
         {
             losses.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
@@ -106,13 +107,17 @@ public sealed class BxdPlugin : IFileReader, IFileWriter, IContentAwareFileForma
         }
     }
 
-    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
+    public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken = default)
     {
         var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
-        return new FileReadResult(ReadRecordsAsync(sourcePath, metadata, cancellationToken), metadata.AsReadOnly());
+        await catalog.Items.ReplaceAsync(ReadRecordsAsync(sourcePath, metadata, cancellationToken), cancellationToken);
+        foreach (var (name, value) in metadata)
+        {
+            catalog.Properties[name] = value;
+        }
     }
 
-    private static async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(
+    private static async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(
         string path,
         Dictionary<string, object?> metadata,
         [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -125,11 +130,11 @@ public sealed class BxdPlugin : IFileReader, IFileWriter, IContentAwareFileForma
         foreach (var row in document.Rows)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            yield return new CatalogRecord((string)row["nodeId"]!, (string)row["name"]!, row["kind"] switch
+            yield return new CatalogItem((string)row["nodeId"]!, (string)row["name"]!, row["kind"] switch
             {
-                "media" => CatalogRecordKind.Media,
-                "folder" => CatalogRecordKind.Folder,
-                _ => CatalogRecordKind.File
+                "media" => CatalogItemKind.Media,
+                "folder" => CatalogItemKind.Folder,
+                _ => CatalogItemKind.File
             })
             {
                 ParentId = (string?)row["parentId"],
@@ -143,11 +148,10 @@ public sealed class BxdPlugin : IFileReader, IFileWriter, IContentAwareFileForma
 
     public async Task<long> WriteAsync(
         string destinationPath,
-        ICatalogReadRepository catalog,
-        IReadOnlyDictionary<string, object?>? metadata = null,
+        ICatalog catalog,
         CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         var rows = new List<Dictionary<string, object?>>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
