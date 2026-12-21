@@ -1,5 +1,5 @@
 using SkyCD.Testing;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -7,10 +7,11 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using SkyCD.TestSupport;
 using System.Text;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.Plugin.FileFormat.BrokenX.Export;
 using SkyCD.Plugin.FileFormat.BrokenX.Models;
 using SkyCD.Plugin.FileFormat.BrokenX.Parsing;
@@ -160,7 +161,7 @@ public static class BxdFixture
             await source.CopyToAsync(file);
         }
 
-        IFileReader plugin = new BxdPlugin();
+        IFileReaderCapability plugin = new BxdPlugin();
         using var result = new InMemoryCatalogRepository();
         await plugin.ReadAsync(path, result, cancellationToken);
         var records = await result.Items.GetAll().ToArrayAsync();
@@ -183,9 +184,9 @@ public static class BxdFixture
             Enum.Parse<CatalogItemKind>((string)row["kind"]!, ignoreCase: true))
         {
             ParentId = (string?)row["parentId"],
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection((Dictionary<string, object?>)row["properties"]!)
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection((Dictionary<string, object?>)row["properties"]!)
         });
-        IFileWriter plugin = new BxdPlugin();
+        IFileWriterCapability plugin = new BxdPlugin();
         await plugin.WriteAsync(path, new InMemoryCatalogRepository(records));
         await using var file = File.OpenRead(path);
         await file.CopyToAsync(target);
