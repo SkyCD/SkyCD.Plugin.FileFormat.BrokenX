@@ -1,5 +1,5 @@
 using SkyCD.Testing;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,8 +9,8 @@ using Xunit;
 using SkyCD.Plugin.FileFormat.BrokenX.Export;
 using SkyCD.Plugin.FileFormat.BrokenX.Models;
 using SkyCD.Plugin.FileFormat.BrokenX.Parsing;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats.DataLoss;
 
 namespace SkyCD.Plugin.FileFormat.BrokenX.Tests;
 
@@ -22,8 +22,7 @@ public sealed class BxdWriterTests
         var records = new[] { new CatalogItem("disk", "Disk", CatalogItemKind.Media) };
         var losses = await new BxdPlugin().AssessDataLossAsync("catalog.bxd", new InMemoryCatalogRepository(records));
 
-        Assert.Contains(losses, item => item.Category == FileFormatDataLossCategories.Entries &&
-            item.Name == FileFormatDataLossFields.Kind && item.AffectedCount == 1);
+        Assert.Equal(1, losses[FileFormatDataLossCategories.EntryKinds]);
     }
 
     [Fact]
